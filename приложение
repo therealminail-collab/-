@@ -1,0 +1,188 @@
+Сделай Android-приложение «Расписание» (Kotlin, minSdk 23, targetSdk 34, AGP 8.x).
+Два окна: виджет на главном экране + Activity «ДЗ», куда пользователь вставляет
+текст расписания с ДЗ, а приложение само разбирает его и расставляет по неделе.
+
+=== ОКНО 1. ВИДЖЕТ (AppWidgetProvider, без Activity, без ViewPager) ===
+
+1. Карточка виджета, LinearLayout горизонтальный, фон #1C1C1E, padding 12dp:
+   - слева TextView widget_time — время урока «от начала до конца», формат
+     «10:05–10:50», цвет #8E8E93, 14sp, bold;
+   - справа вертикальный LinearLayout (weight 1, paddingStart 12dp):
+     widget_subject (белый, 18sp, bold) и под ним widget_homework (#C7C7CC,
+     13sp, singleLine, ellipsize end);
+   - две прозрачные кнопки widget_prev «←» и widget_next «→» (textColor белый,
+     background @android:color/transparent).
+
+2. Модель данных — один файл ScheduleState.kt:
+   data class Lesson(val subject: String, val homework: String,
+                     val startMinute: Int, val endMinute: Int)
+   object ScheduleState {
+       // Понедельник = 0 … пятница = 4. Пустые уроки (без ДЗ) тоже в списке.
+       val week: List<List<Lesson>> = listOf(
+         listOf( // пн
+           Lesson("8-А", "", 8*60+15, 8*60+55),
+           Lesson("Русский язык", "§20, Упр. 208 (по заданию, указать вид определения)", 9*60, 9*60+45),
+           Lesson("Иностранный язык (английский)", "стр. 56, упр. 2 - работа со словообразованием", 9*60+55, 10*60+40),
+           Lesson("Основы безопасности и защиты Родины", "конспект", 11*60, 11*60+45),
+           Lesson("История", "повторить пройденный материал", 11*60+55, 12*60+40),
+           Lesson("Вероятность и статистика", "Выучить свойства операций над множествами: переместительное, сочетательное, распределительное, включения", 12*60+50, 13*60+35),
+           Lesson("Литература", "Составить характеристику Хлестакова (в тетради) с цитатами из комедии (продолжить классную работу)", 13*60+55, 14*60+40),
+           Lesson("География", "§Рельеф - скульптура поверхности - повторить", 14*60+50, 15*60+35)
+         ),
+         listOf( // вт
+           Lesson("Музыка", "Повторить гимн Крыма. Прослушать оперу: «Князь Игорь».", 8*60+30, 9*60+15),
+           Lesson("Иностранный язык (английский)", "стр. 54, упр. 5 - соединить слово со значением", 9*60+25, 10*60+10),
+           Lesson("Алгебра", "Стр. 21 №63", 10*60+30, 11*60+15),
+           Lesson("Биология", "Записать в тетрадь сравнительную таблицу «Планария и ленточный червь» по пяти критериям со слайда 8 (среда обитания, передвижение, нервная система и чувства, пищеварение, размножение) — по два-три предложения на каждый критерий", 11*60+25, 12*60+10),
+           Lesson("История", "Стр. 82-89, составить план, выделить главное. Ответы на вопросы параграфа", 12*60+20, 13*60+5),
+           Lesson("Физическая культура", "", 13*60+25, 14*60+10)
+         ),
+         listOf( // ср
+           Lesson("Геометрия", "Стр. 138-141 учить теорию. Стр. 140 №542", 8*60+30, 9*60+15),
+           Lesson("Труд (технология)", "информация .рабочий лист", 9*60+25, 10*60+10),
+           Lesson("Химия", "Составить и уравнять три уравнения реакций кислорода с алюминием Al, железом Fe (продукт Fe3O4) и водородом H2, проверив в каждом баланс атомов по образцу таблицы «аудит баланса» из урока. 2) Найти дома три предмета, которые медленно окисляются (ржавеют,", 10*60+30, 11*60+15),
+           Lesson("Информатика", "", 11*60+25, 12*60+10),
+           Lesson("Физика", "прочитать §21-22, выучить формулы и определения", 12*60+20, 13*60+5),
+           Lesson("Физическая культура", "", 13*60+25, 14*60+10),
+           Lesson("География", "", 14*60+20, 15*60+5)
+         ),
+         listOf( // чт
+           Lesson("8-А", "", 8*60, 8*60+25),
+           Lesson("Иностранный язык (английский)", "стр. 56, упр. 4 (устно), взять Starlight", 8*60+30, 9*60+15),
+           Lesson("Физика", "", 9*60+25, 10*60+10),
+           Lesson("Алгебра", "Стр. 18 №50,№51", 10*60+30, 11*60+15),
+           Lesson("Русский язык", "Стр. 105-106, правила, Упр. 217", 11*60+25, 12*60+10),
+           Lesson("Геометрия", "", 12*60+20, 13*60+5),
+           Lesson("Физическая культура", "Комплекс ОРУ", 13*60+25, 14*60+10)
+         ),
+         listOf( // пт
+           Lesson("Иностранный язык (английский)", "", 9*60, 9*60+45),
+           Lesson("Химия", "Записать уравнения двух лабораторных способов получения кислорода (разложение перманганата калия и пероксида водорода) и придумать три вопроса по теме для соседа по парте. По желанию: включить дома видео-урок к этому уроку или аудио-подкаст.", 9*60+55, 10*60+40),
+           Lesson("Биология", "Составить в тетради «паспорт паразита» печёночного сосальщика: не менее пяти строк — размер и форма тела, хозяева (промежуточный и окончательный), путь заражения, мера профилактики.", 11*60, 11*60+45),
+           Lesson("Алгебра", "", 11*60+55, 12*60+40),
+           Lesson("Русский язык", "", 12*60+50, 13*60+35),
+           Lesson("История", "§12-13 (История Нового времени) сделать краткий план конспект", 13*60+55, 14*60+40),
+           Lesson("Литература", "В чём актуальность комедии «Ревизор»? (письменный ответ)", 14*60+50, 15*60+35)
+         )
+       )
+
+       /** День недели сейчас: 0=пн … 4=пт, в выходные — понедельник. */
+       fun dayIndexNow(): Int {
+           val d = java.time.LocalDate.now().dayOfWeek
+           return when (d) {
+               java.time.DayOfWeek.MONDAY -> 0; java.time.DayOfWeek.TUESDAY -> 1
+               java.time.DayOfWeek.WEDNESDAY -> 2; java.time.DayOfWeek.THURSDAY -> 3
+               java.time.DayOfWeek.FRIDAY -> 4
+               else -> 0
+           }
+       }
+
+       /** Индекс урока, который показывать на виджете прямо сейчас. */
+       fun currentIndex(dayIdx: Int, nowMinute: Int = java.time.LocalTime.now().toSecondOfDay()/60): Int {
+           val today = week.getOrElse(dayIdx) { week[0] }
+           if (today.isEmpty()) return 0
+           today.forEachIndexed { i, l -> if (nowMinute in l.startMinute until l.endMinute) return i }
+           today.forEachIndexed { i, l -> if (nowMinute < l.endMinute) return i }
+           return today.lastIndex
+       }
+
+       fun minutesToString(m: Int) = "%02d:%02d".format(m/60, m%60)
+   }
+
+3. ScheduleWidgetProvider.kt — AppWidgetProvider:
+   - onUpdate: для каждого id вызвать updateWidget(context, manager, id, forcedIndex=-1)
+     и поставить AlarmManager.setExactAndAllowWhileIdle (RTC) на каждую границу
+     startMinute всех уроков week[dayIndexNow()] — trigger = now + (startMinute*60_000L
+     − now % 86_400_000L), requestCode = startMinute, PendingIntent на
+     ACTION_APPWIDGET_UPDATE;
+   - onReceive: ловит ACTION_NEXT / ACTION_PREV + EXTRA_ID, читает SharedPreferences
+     «idx_<id>», двигает на ±1, coerceIn(0, lastIndex), пишет обратно, вызывает
+     updateWidget;
+   - updateWidget(context, manager, id, forcedIndex): idx = forcedIndex>=0 ? forcedIndex
+     : ScheduleState.currentIndex(ScheduleState.dayIndexNow()); берёт урок из
+     week[dayIndexNow()][idx]; ставит widget_time = «start–end», widget_subject,
+     widget_homework (пустая строка если ДЗ нет); PendingIntent.getBroadcast на
+     widget_next/widget_prev (FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE);
+     manager.updateAppWidget(id, views);
+   - companion: ACTION_NEXT="com.example.raspisanie.NEXT",
+     ACTION_PREV="com.example.raspisanie.PREV", EXTRA_ID="widget_id".
+
+4. res/layout/widget_schedule.xml — как в пункте 1, id ровно: widget_time,
+   widget_subject, widget_homework, widget_prev, widget_next.
+
+5. res/xml/widget_info.xml — appwidget-provider: minWidth 250dp, minHeight 40dp,
+   updatePeriodMillis 0, initialLayout @layout/widget_schedule,
+   resizeMode horizontal|vertical, widgetCategory home_screen, description.
+
+6. AndroidManifest.xml — receiver на ScheduleWidgetProvider,
+   android:exported="false", intent-filter ACTION_APPWIDGET_UPDATE,
+   meta-data name="android.appwidget.provider" resource="@xml/widget_info".
+   Activity «ДЗ» (пункт 7) зарегистрировать как обычную launcher-activity
+   (intent-filter MAIN/LAUNCHER), чтобы у приложения была иконка и окно ввода.
+
+=== ОКНО 2. «ДЗ» — Activity, куда кидают текст ===
+
+7. HomeworkActivity.kt — одно окно с двумя полями и кнопкой:
+   - EditText input (multiline, hint «Вставь расписание с ДЗ сюда.
+     Можно текстом из дневника. Пустые уроки тоже можно.»);
+   - Button «Разобрать и расставить»;
+   - TextView result (scrollable, 14sp) — показывает, что получилось.
+   По нажатию кнопки:
+   1) берёт текст из input;
+   2) вызывает ScheduleParser.parse(text) (пункт 8);
+   3) если parse вернул непустой week — пишет в SharedPreferences
+      «user_week» JSON (пункт 9) и показывает в result: «Принято: N уроков
+      на M дней. Виджет переключён на твоё расписание.»;
+   4) если пусто — «Не разобрал ни одного урока. Проверь формат: строка
+      с номером урока и временем, следующая строка — ДЗ с «🏠».»;
+   5) после успеха шлёт ACTION_APPWIDGET_UPDATE всем id виджета, чтобы
+      виджет перерисовался на новое расписание.
+
+8. ScheduleParser.kt — разбор текста, который пользователь вставил.
+   Правила (ровно эти, без усложнений):
+   - день начинается со строки, содержащей «📅» и название дня
+     («Понедельник»/«Пн» → 0, «Вторник»/«Вт» → 1, «Среда»/«Ср» → 2,
+     «Четверг»/«Чт» → 3, «Пятница»/«Пт» → 4). Строки без «📅» относятся
+     к текущему дню;
+   - урок — строка вида «N: Предмет, HH:MM—HH:MM» или «-: Предмет, …»
+     (номер или «-:», затем название до запятой, затем время). Время
+     парсится в минуты от 00:00. Если времени нет — урок не создаётся;
+   - ДЗ — следующая строка после урока, начинающаяся с «🏠» (или с «ДЗ»,
+     или с «домашнее задание» — любой из трёх). Текст после маркера —
+     homework. Если строки нет — homework = "";
+   - пустые уроки (без ДЗ) сохраняются как Lesson(subject, "", …) — они
+     нужны для правильного currentIndex, чтобы перемена не «зависала»;
+   - результат — List<List<Lesson>> на 5 дней: дни, которых в тексте нет,
+     остаются пустыми списками (не null). Порядок дней — по первому
+     появлению «📅» в тексте; если дней нет вообще — весь текст считается
+     понедельником.
+   Не выдумывай формат сверх этого: что пользователь реально вставит
+   (из дневника, из сообщения, с «🏠» или без) — парсер обязан пережить.
+   Если строка не похожа ни на день, ни на урок, ни на ДЗ — пропустить её,
+   не падать.
+
+9. Хранение пользовательского расписания — SharedPreferences, ключ
+   «user_week», значение JSON: массив из 5 массивов, каждый урок —
+   {subject, homework, startMinute, endMinute}. ScheduleState.week читает
+   так: если «user_week» есть и непустой — десериализует его (пункт 10)
+   и возвращает; иначе — встроенное расписание из пункта 2. Это значит:
+   один раз вставил текст → виджет сам переключился на него, без пересборки.
+
+10. Json.kt (стандартный org.json, без сторонних библиотек):
+    fun weekToJson(week: List<List<Lesson>>): String — JSONArray из 5
+    JSONArray, каждый урок JSONObject с 4 полями;
+    fun weekFromJson(s: String): List<List<Lesson>> — обратно; при любой
+    ошибке (JSONException, неверная структура) возвращает пустой список
+    (не null), чтобы ScheduleState молча упал на встроенное расписание.
+
+11. Не добавлять: Room, интернет, рекламу, пермишены (кроме WAKE_LOCK
+    для AlarmManager — не нужен, setExactAndAllowWhileIdle не требует),
+    ViewPager, RecyclerView, список уроков в Activity (только result
+    текстом), редактирование отдельных уроков, неделю «пн–вс» (только
+    пн–пт, выходные = понедельник).
+
+Выдай: полный код каждого файла целиком (без «…» и без сокращений),
+содержимое build.gradle (Kotlin, AGP 8.x, minSdk 23, targetSdk 34),
+пошаговую инструкцию «как собрать APK в Android Studio» (кнопка
+Build APK(s), где лежит файл) и «как поставить виджет на главный экран».
+Один промпт — один ответ, ничего не разбивай.
